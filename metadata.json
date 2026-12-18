@@ -1,0 +1,6 @@
+{
+  "name": "Creekwood Pharmaceuticals LLC",
+  "description": "Innovative Pharmaceuticals for Well-being and Happiness",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

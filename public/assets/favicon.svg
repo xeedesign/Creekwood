@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="12" fill="#ffffff"/>
+  <g transform="translate(6, 7)">
+    <!-- Orange upper-right rounded square -->
+    <rect x="23" y="2" width="27" height="27" rx="9" fill="#E77721"/>
+    <!-- Blue lower-left squircle ring -->
+    <path
+      d="M 24 14 H 17 C 10.5 14 6 18.5 6 25 V 35 C 6 41.5 10.5 46 17 46 H 28 C 34.5 46 39 41.5 39 35 V 29"
+      fill="none"
+      stroke="#236193"
+      stroke-width="6.5"
+      stroke-linecap="butt"
+    />
+    <!-- White interlocking arc inside orange square -->
+    <path
+      d="M 24 14 H 28 C 34.5 14 39 18.5 39 25 V 29"
+      fill="none"
+      stroke="#ffffff"
+      stroke-width="6.5"
+      stroke-linecap="butt"
+    />
+  </g>
+</svg>
