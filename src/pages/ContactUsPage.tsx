@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MapPin, Mail } from 'lucide-react';
+import emailjs from '@emailjs/browser';
 
 interface FormValues {
   name: string;
@@ -9,50 +10,126 @@ interface FormValues {
   message: string;
 }
 
-interface FormErrors {
-  email?: string;
-  phone?: string;
-  subject?: string;
-}
+type FormField = keyof FormValues;
+type FormErrors = Partial<Record<FormField, string>>;
+const formFields: FormField[] = ['name', 'email', 'phone', 'subject', 'message'];
+
+const emptyFormValues: FormValues = {
+  name: '',
+  email: '',
+  phone: '',
+  subject: '',
+  message: '',
+};
+
+const successMessage =
+  'Thank you for contacting Creekwood Pharmaceuticals LLC. Your message has been sent successfully. Our team will get back to you shortly.';
+const errorMessage = 'Unable to send your message. Please try again later.';
+
+const validateField = (field: FormField, value: string): string | undefined => {
+  const trimmedValue = value.trim();
+
+  switch (field) {
+    case 'name':
+      if (!trimmedValue) return 'Please enter your name.';
+      if (trimmedValue.length < 2) return 'Name must be at least 2 characters.';
+      return undefined;
+    case 'email':
+      if (!trimmedValue) return 'Please enter your e-mail address.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedValue)) {
+        return 'Please enter a valid e-mail address.';
+      }
+      return undefined;
+    case 'phone': {
+      if (!trimmedValue) return 'Please enter your phone number.';
+      const digits = trimmedValue.replace(/\D/g, '');
+      if (!/^\+?[0-9\s().-]+$/.test(trimmedValue) || digits.length < 7 || digits.length > 15) {
+        return 'Please enter a valid phone number, including country code if applicable.';
+      }
+      return undefined;
+    }
+    case 'subject':
+      return trimmedValue ? undefined : 'Please enter a subject.';
+    case 'message':
+      if (!trimmedValue) return 'Please enter your message.';
+      if (trimmedValue.length < 10) return 'Message must be at least 10 characters.';
+      return undefined;
+  }
+};
 
 export const ContactUsPage: React.FC = () => {
-  const [values, setValues] = useState<FormValues>({
-    name: '',
-    email: '',
-    phone: '',
-    subject: '',
-    message: '',
-  });
+  const [values, setValues] = useState<FormValues>(emptyFormValues);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionStatus, setSubmissionStatus] = useState<'success' | 'error' | null>(null);
+  const submittingRef = React.useRef(false);
 
-  const validate = (): FormErrors => {
-    const next: FormErrors = {};
-    if (!values.email.trim()) {
-      next.email = 'Please enter your e-mail address.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-      next.email = 'Please enter a valid e-mail address.';
-    }
-
-    if (!values.phone.trim()) {
-      next.phone = 'Please enter your phone number.';
-    } else if (!/^[0-9()#&+*\-=.\s]+$/.test(values.phone.trim())) {
-      next.phone = 'Only numbers and phone characters (#, -, *, etc) are accepted.';
-    }
-
-    if (!values.subject.trim()) {
-      next.subject = 'Please enter a subject.';
-    }
-    return next;
+  const handleChange = (field: FormField, value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
+    setSubmissionStatus(null);
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const error = validateField(field, value);
+      if (error) return { ...current, [field]: error };
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const validationErrors = validate();
+    if (submittingRef.current) return;
+
+    const trimmedValues: FormValues = {
+      name: values.name.trim(),
+      email: values.email.trim(),
+      phone: values.phone.trim(),
+      subject: values.subject.trim(),
+      message: values.message.trim(),
+    };
+    setValues(trimmedValues);
+    const validationErrors: FormErrors = {};
+    for (const field of formFields) {
+      const error = validateField(field, trimmedValues[field]);
+      if (error) validationErrors[field] = error;
+    }
     setErrors(validationErrors);
-    if (Object.keys(validationErrors).length === 0) {
-      setSubmitted(true);
-      setValues({ name: '', email: '', phone: '', subject: '', message: '' });
+    setSubmissionStatus(null);
+    if (Object.keys(validationErrors).length > 0) return;
+
+    const { VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, VITE_EMAILJS_PUBLIC_KEY } =
+      import.meta.env;
+    if (!VITE_EMAILJS_SERVICE_ID || !VITE_EMAILJS_TEMPLATE_ID || !VITE_EMAILJS_PUBLIC_KEY) {
+      console.error('EmailJS configuration is missing. Set the required VITE_EMAILJS variables.');
+      setSubmissionStatus('error');
+      return;
+    }
+
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await emailjs.send(
+        VITE_EMAILJS_SERVICE_ID,
+        VITE_EMAILJS_TEMPLATE_ID,
+        {
+          name: trimmedValues.name,
+          email: trimmedValues.email,
+          phone: trimmedValues.phone,
+          subject: trimmedValues.subject,
+          message: trimmedValues.message,
+        },
+        VITE_EMAILJS_PUBLIC_KEY,
+      );
+      setValues(emptyFormValues);
+      setErrors({});
+      setSubmissionStatus('success');
+    } catch (error) {
+      console.error('EmailJS contact form submission failed:', error);
+      setSubmissionStatus('error');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -138,113 +215,143 @@ export const ContactUsPage: React.FC = () => {
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                   <div>
                     <label htmlFor="form-field-name" className="sr-only">
-                      Your Name
+                      Your Name *
                     </label>
                     <input
                       id="form-field-name"
                       type="text"
+                      required
+                      aria-required="true"
+                      aria-invalid={Boolean(errors.name)}
+                      aria-describedby={errors.name ? 'form-field-name-error' : undefined}
                       value={values.name}
-                      onChange={(e) => setValues({ ...values, name: e.target.value })}
-                      placeholder="Your Name"
-                      className="w-full bg-white border border-[#dce4ec] focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]"
+                      onChange={(e) => handleChange('name', e.target.value)}
+                      placeholder="Your Name *"
+                      className={`w-full bg-white border ${errors.name ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]`}
                     />
+                    {errors.name && (
+                      <p id="form-field-name-error" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
+                        {errors.name}
+                      </p>
+                    )}
                   </div>
 
                   <div>
                     <label htmlFor="form-field-email" className="sr-only">
-                      Your E-mail Addres
+                      Your E-mail Address *
                     </label>
                     <input
                       id="form-field-email"
                       type="email"
                       required
                       aria-required="true"
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? 'form-field-email-error' : undefined}
                       value={values.email}
-                      onChange={(e) => {
-                        setValues({ ...values, email: e.target.value });
-                        if (errors.email) setErrors({ ...errors, email: undefined });
-                      }}
-                      placeholder="Your E-mail Addres"
-                      className="w-full bg-white border border-[#dce4ec] focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]"
+                      onChange={(e) => handleChange('email', e.target.value)}
+                      placeholder="Your E-mail Address *"
+                      className={`w-full bg-white border ${errors.email ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]`}
                     />
                     {errors.email && (
-                      <p className="mt-1 mb-0 text-[13px] text-[#c0392b]">{errors.email}</p>
+                      <p id="form-field-email-error" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
+                        {errors.email}
+                      </p>
                     )}
                   </div>
 
                   <div>
                     <label htmlFor="form-field-phone" className="sr-only">
-                      Your Phone Number
+                      Your Phone Number *
                     </label>
                     <input
                       id="form-field-phone"
                       type="tel"
                       required
                       aria-required="true"
+                      aria-invalid={Boolean(errors.phone)}
+                      aria-describedby={errors.phone ? 'form-field-phone-error' : undefined}
                       value={values.phone}
-                      onChange={(e) => {
-                        setValues({ ...values, phone: e.target.value });
-                        if (errors.phone) setErrors({ ...errors, phone: undefined });
-                      }}
-                      placeholder="Your Phone Number"
-                      className="w-full bg-white border border-[#dce4ec] focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]"
+                      onChange={(e) => handleChange('phone', e.target.value)}
+                      placeholder="Your Phone Number *"
+                      className={`w-full bg-white border ${errors.phone ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]`}
                     />
                     {errors.phone && (
-                      <p className="mt-1 mb-0 text-[13px] text-[#c0392b]">{errors.phone}</p>
+                      <p id="form-field-phone-error" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
+                        {errors.phone}
+                      </p>
                     )}
                   </div>
 
                   <div>
                     <label htmlFor="form-field-subject" className="sr-only">
-                      Subjects
+                      Subjects *
                     </label>
                     <input
                       id="form-field-subject"
                       type="text"
                       required
                       aria-required="true"
+                      aria-invalid={Boolean(errors.subject)}
+                      aria-describedby={errors.subject ? 'form-field-subject-error' : undefined}
                       value={values.subject}
-                      onChange={(e) => {
-                        setValues({ ...values, subject: e.target.value });
-                        if (errors.subject) setErrors({ ...errors, subject: undefined });
-                      }}
-                      placeholder="Subjects"
-                      className="w-full bg-white border border-[#dce4ec] focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]"
+                      onChange={(e) => handleChange('subject', e.target.value)}
+                      placeholder="Subjects *"
+                      className={`w-full bg-white border ${errors.subject ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]`}
                     />
                     {errors.subject && (
-                      <p className="mt-1 mb-0 text-[13px] text-[#c0392b]">{errors.subject}</p>
+                      <p id="form-field-subject-error" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
+                        {errors.subject}
+                      </p>
                     )}
                   </div>
 
                   <div>
                     <label htmlFor="form-field-message" className="sr-only">
-                      Write Your Message
+                      Write Your Message *
                     </label>
                     <textarea
                       id="form-field-message"
                       rows={4}
+                      required
+                      aria-required="true"
+                      aria-invalid={Boolean(errors.message)}
+                      aria-describedby={errors.message ? 'form-field-message-error' : undefined}
                       value={values.message}
-                      onChange={(e) => setValues({ ...values, message: e.target.value })}
-                      placeholder="Write Your Message"
-                      className="w-full bg-white border border-[#dce4ec] focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333] resize-y"
+                      onChange={(e) => handleChange('message', e.target.value)}
+                      placeholder="Write Your Message *"
+                      className={`w-full bg-white border ${errors.message ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333] resize-y`}
                     />
+                    {errors.message && (
+                      <p id="form-field-message-error" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
+                        {errors.message}
+                      </p>
+                    )}
                   </div>
 
                   <div>
                     <button
                       type="submit"
-                      className="w-full bg-[#236193] hover:bg-[#E77721] text-white text-[15px] font-medium py-3.5 px-6 rounded-[3px] transition-colors duration-200 cursor-pointer"
+                      disabled={isSubmitting}
+                      className="w-full bg-[#236193] hover:bg-[#E77721] text-white text-[15px] font-medium py-3.5 px-6 rounded-[3px] transition-colors duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
                     >
-                      Send Message
+                      {isSubmitting ? 'Sending...' : 'Send Message'}
                     </button>
                   </div>
 
-                  {submitted && (
+                  {submissionStatus === 'success' && (
                     <div
                       role="status"
                       className="p-3.5 rounded-[3px] bg-[#edf6ef] border border-[#b7dfc0] text-[#1e6030] text-[14px]"
                     >
-                      Thank you for contacting Creekwood Pharmaceuticals LLC. Your enquiry has been recorded. For direct correspondence, you may also reach our teams via the email addresses listed alongside.
+                      {successMessage}
+                    </div>
+                  )}
+                  {submissionStatus === 'error' && (
+                    <div
+                      role="alert"
+                      className="p-3.5 rounded-[3px] bg-[#fdf0ef] border border-[#e5b7b3] text-[#c0392b] text-[14px]"
+                    >
+                      {errorMessage}
                     </div>
                   )}
                 </form>
