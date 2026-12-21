@@ -68,13 +68,13 @@ export const ProductsPage: React.FC = () => {
       <section
         className="relative w-full min-[1025px]:min-h-[300px] flex items-center bg-cover bg-center bg-no-repeat overflow-hidden"
         style={{
-          backgroundImage: `url('/src/assets/images/about_banner_1797504858855.jpg')`,
+          backgroundImage: `url('/assets/images/about-us-banner.jpg')`,
         }}
         aria-label="Products Banner"
       >
         <img
-          src="/src/assets/images/about_banner_1797504858855.jpg"
-          alt="Products Banner"
+          src="/assets/images/about-us-banner.jpg"
+          alt="Modern pharmaceutical research facility interior"
           width={1376}
           height={768}
           className="block min-[1025px]:hidden w-full h-auto max-h-[260px] md:max-h-[320px] object-cover object-center"

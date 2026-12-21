@@ -41,8 +41,8 @@ export const OperationsPage: React.FC = () => {
             <div className="w-full min-[1025px]:w-1/2 cw-animate-fadeInRight">
               <div className="flex justify-start min-[1025px]:justify-center">
                 <img
-                  src="/src/assets/images/operations_illustration_1797505487015.jpg"
-                  alt="Creekwood Pharmaceuticals Quality by Design Operations"
+                  src="/assets/images/pharmaceutical-manufacturing-team.jpg"
+                  alt="Pharmaceutical production team working in a manufacturing facility"
                   width={652}
                   height={519}
                   className="w-full max-w-none min-[1025px]:max-w-[560px] h-auto block rounded-[4px]"

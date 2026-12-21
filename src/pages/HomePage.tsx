@@ -19,7 +19,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       <section
         className="hidden min-[1025px]:flex relative w-full min-h-[640px] items-center bg-cover bg-center bg-no-repeat overflow-hidden"
         style={{
-          backgroundImage: `url('/src/assets/images/hero_banner_1797504860291.jpg')`,
+          backgroundImage: `url('/assets/images/pharmaceutical-scientist-in-laboratory.jpg')`,
         }}
       >
         {/* Subtle Elementor Background Overlay preserving left-column readability */}
@@ -59,7 +59,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       <section
         className="hidden md:max-[1025px]:flex relative w-full min-h-[400px] aspect-[16/9] max-h-[500px] items-center bg-cover bg-center bg-no-repeat overflow-hidden"
         style={{
-          backgroundImage: `url('/src/assets/images/hero_banner_1797504860291.jpg')`,
+          backgroundImage: `url('/assets/images/pharmaceutical-scientist-in-laboratory.jpg')`,
         }}
       >
         <div
@@ -92,7 +92,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       <section
         className="flex md:hidden relative w-full min-h-[280px] min-[375px]:min-h-[300px] sm:min-h-[340px] items-center bg-cover bg-center bg-no-repeat overflow-hidden"
         style={{
-          backgroundImage: `url('/src/assets/images/mobile_hero_banner.jpg')`,
+          backgroundImage: `url('/assets/images/home-mobile-hero-banner.jpg')`,
         }}
       >
         <div

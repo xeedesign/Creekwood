@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { MapPin, Mail } from 'lucide-react';
-import emailjs from '@emailjs/browser';
+import emailjs, { EmailJSResponseStatus } from '@emailjs/browser';
 import ReCAPTCHA from 'react-google-recaptcha';
 
 interface FormValues {
@@ -106,15 +106,21 @@ export const ContactUsPage: React.FC = () => {
     setSubmissionStatus(null);
     if (Object.keys(validationErrors).length > 0) return;
 
-    const { VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, VITE_EMAILJS_PUBLIC_KEY } =
-      import.meta.env;
-    if (
-      !VITE_EMAILJS_SERVICE_ID ||
-      !VITE_EMAILJS_TEMPLATE_ID ||
-      !VITE_EMAILJS_PUBLIC_KEY ||
-      !recaptchaSiteKey
-    ) {
-      console.error('EmailJS or reCAPTCHA configuration is missing. Set the required VITE_ variables.');
+    const {
+      VITE_EMAILJS_SERVICE_ID,
+      VITE_EMAILJS_TEMPLATE_ID,
+      VITE_EMAILJS_PUBLIC_KEY,
+    } = import.meta.env;
+    const missingConfiguration = [
+      !VITE_EMAILJS_SERVICE_ID && 'VITE_EMAILJS_SERVICE_ID',
+      !VITE_EMAILJS_TEMPLATE_ID && 'VITE_EMAILJS_TEMPLATE_ID',
+      !VITE_EMAILJS_PUBLIC_KEY && 'VITE_EMAILJS_PUBLIC_KEY',
+      !recaptchaSiteKey && 'VITE_RECAPTCHA_SITE_KEY',
+    ].filter((variable): variable is string => Boolean(variable));
+    if (missingConfiguration.length > 0) {
+      if (import.meta.env.DEV) {
+        console.error(`Contact form configuration is missing: ${missingConfiguration.join(', ')}`);
+      }
       setSubmissionStatus('error');
       return;
     }
@@ -152,7 +158,15 @@ export const ContactUsPage: React.FC = () => {
       recaptchaRef.current?.reset();
       setSubmissionStatus('success');
     } catch (error) {
-      console.error('EmailJS contact form submission failed:', error);
+      if (import.meta.env.DEV) {
+        if (error instanceof EmailJSResponseStatus) {
+          console.error(`EmailJS request failed (${error.status}): ${error.text}`);
+        } else if (error instanceof Error) {
+          console.error('EmailJS request failed:', error.message);
+        } else {
+          console.error('EmailJS request failed with an unexpected error.');
+        }
+      }
       setCaptchaToken(null);
       recaptchaRef.current?.reset();
       setSubmissionStatus('error');
@@ -168,13 +182,13 @@ export const ContactUsPage: React.FC = () => {
       <section
         className="relative w-full min-[1025px]:min-h-[300px] flex items-center bg-cover bg-center bg-no-repeat overflow-hidden"
         style={{
-          backgroundImage: `url('/src/assets/images/contact_banner_1797505487813.jpg')`,
+          backgroundImage: `url('/assets/images/pharmaceutical-campus-exterior.jpg')`,
         }}
         aria-label="Contact Us Banner"
       >
         <img
-          src="/src/assets/images/contact_banner_1797505487813.jpg"
-          alt="Contact Us Banner"
+          src="/assets/images/pharmaceutical-campus-exterior.jpg"
+          alt="Modern pharmaceutical campus and research facility"
           width={1376}
           height={768}
           className="block min-[1025px]:hidden w-full h-auto max-h-[260px] md:max-h-[320px] object-cover object-center"
@@ -204,8 +218,8 @@ export const ContactUsPage: React.FC = () => {
               </div>
               <div>
                 <img
-                  src="/src/assets/images/contact_support_badge_1797505489082.jpg"
-                  alt="Creekwood Pharmaceuticals Support"
+                  src="/assets/images/creekwood-brand-mark.jpg"
+                  alt="Creekwood Pharmaceuticals brand mark"
                   width={529}
                   height={240}
                   className="w-full max-w-[340px] h-auto block"
@@ -217,8 +231,8 @@ export const ContactUsPage: React.FC = () => {
             <div className="w-full min-[1025px]:w-1/2 cw-animate-fadeInRight">
               <div className="flex justify-start min-[1025px]:justify-center">
                 <img
-                  src="/src/assets/images/contact_illustration_1797505486530.jpg"
-                  alt="Creekwood Pharmaceuticals Contact Support"
+                  src="/assets/images/customer-support-representative.jpg"
+                  alt="Customer support representative assisting a client"
                   width={798}
                   height={764}
                   className="w-full max-w-none min-[1025px]:max-w-[500px] h-auto block rounded-[4px]"

@@ -16,13 +16,13 @@ export const AboutUsPage: React.FC = () => {
       <section
         className="relative w-full min-[1025px]:min-h-[300px] flex items-center bg-cover bg-center bg-no-repeat overflow-hidden"
         style={{
-          backgroundImage: `url('/src/assets/images/about_banner_1797504858855.jpg')`,
+          backgroundImage: `url('/assets/images/about-us-banner.jpg')`,
         }}
         aria-label="About Us Banner"
       >
         <img
-          src="/src/assets/images/about_banner_1797504858855.jpg"
-          alt="About Us Banner"
+          src="/assets/images/about-us-banner.jpg"
+          alt="Modern pharmaceutical research facility interior"
           width={1376}
           height={768}
           className="block min-[1025px]:hidden w-full h-auto max-h-[260px] md:max-h-[320px] object-cover object-center"
@@ -56,8 +56,8 @@ export const AboutUsPage: React.FC = () => {
               {/* Mobile Image (id: b1fd3e2 — rendered second after headings on mobile < 768px) */}
               <div className="block md:hidden mb-5">
                 <img
-                  src="/src/assets/images/about_illustration_1797504859530.jpg"
-                  alt="Creekwood Pharmaceuticals Research and Development"
+                  src="/assets/images/pharmaceutical-research-laboratory.jpg"
+                  alt="Pharmaceutical laboratory research and development"
                   width={818}
                   height={728}
                   className="w-full max-w-none h-auto block rounded-[4px]"
@@ -96,8 +96,8 @@ export const AboutUsPage: React.FC = () => {
             <div className="hidden md:block w-full min-[1025px]:w-1/2 cw-animate-fadeInRight">
               <div className="flex justify-center">
                 <img
-                  src="/src/assets/images/about_illustration_1797504859530.jpg"
-                  alt="Creekwood Pharmaceuticals Research and Development"
+                  src="/assets/images/pharmaceutical-research-laboratory.jpg"
+                  alt="Pharmaceutical laboratory research and development"
                   width={818}
                   height={728}
                   className="w-full max-w-none min-[1025px]:max-w-[520px] h-auto block rounded-[4px] min-[1025px]:rounded-none"
@@ -136,8 +136,8 @@ export const AboutUsPage: React.FC = () => {
             <div className="w-full min-[1025px]:w-1/2">
               <div className="flex justify-start min-[1025px]:justify-center">
                 <img
-                  src="/src/assets/images/mission_graphic_1797504860897.jpg"
-                  alt="Creekwood Pharmaceuticals Manufacturing and Distribution"
+                  src="/assets/images/pharmaceutical-manufacturing-facility.jpg"
+                  alt="Automated pharmaceutical manufacturing and distribution line"
                   width={576}
                   height={197}
                   className="w-full max-w-none min-[1025px]:max-w-[540px] h-auto rounded-[4px] shadow-sm block"
