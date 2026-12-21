@@ -15,6 +15,9 @@ View your app in AI Studio: https://ai.studio/apps/95055a59-54fd-4ccc-8ecd-db778
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Set the EmailJS and reCAPTCHA values in [.env](.env):
+   `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY`, and `VITE_RECAPTCHA_SITE_KEY`
 3. Run the app:
    `npm run dev`
+
+In Netlify, set the same four variables under **Site configuration > Environment variables** and trigger a new deploy. Configure the EmailJS template's **To Email** as a fixed recipient (never a form variable), enable **reCAPTCHA V2 verification**, and add the matching reCAPTCHA secret in EmailJS template settings. The reCAPTCHA secret must not be added to this site or repository.

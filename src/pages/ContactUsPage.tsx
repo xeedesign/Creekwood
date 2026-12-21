@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MapPin, Mail } from 'lucide-react';
 import emailjs from '@emailjs/browser';
+import ReCAPTCHA from 'react-google-recaptcha';
 
 interface FormValues {
   name: string;
@@ -33,6 +34,9 @@ const validateField = (field: FormField, value: string): string | undefined => {
     case 'name':
       if (!trimmedValue) return 'Please enter your name.';
       if (trimmedValue.length < 2) return 'Name must be at least 2 characters.';
+      if (!/^(?=.*[\p{L}])[\p{L}\p{M} .'\u2019-]+$/u.test(trimmedValue)) {
+        return 'Please enter a valid name.';
+      }
       return undefined;
     case 'email':
       if (!trimmedValue) return 'Please enter your e-mail address.';
@@ -62,7 +66,11 @@ export const ContactUsPage: React.FC = () => {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionStatus, setSubmissionStatus] = useState<'success' | 'error' | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const submittingRef = React.useRef(false);
+  const recaptchaRef = React.useRef<ReCAPTCHA | null>(null);
+  const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
 
   const handleChange = (field: FormField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -100,9 +108,18 @@ export const ContactUsPage: React.FC = () => {
 
     const { VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, VITE_EMAILJS_PUBLIC_KEY } =
       import.meta.env;
-    if (!VITE_EMAILJS_SERVICE_ID || !VITE_EMAILJS_TEMPLATE_ID || !VITE_EMAILJS_PUBLIC_KEY) {
-      console.error('EmailJS configuration is missing. Set the required VITE_EMAILJS variables.');
+    if (
+      !VITE_EMAILJS_SERVICE_ID ||
+      !VITE_EMAILJS_TEMPLATE_ID ||
+      !VITE_EMAILJS_PUBLIC_KEY ||
+      !recaptchaSiteKey
+    ) {
+      console.error('EmailJS or reCAPTCHA configuration is missing. Set the required VITE_ variables.');
       setSubmissionStatus('error');
+      return;
+    }
+    if (!captchaToken) {
+      setCaptchaError('Please complete the reCAPTCHA verification.');
       return;
     }
 
@@ -118,14 +135,26 @@ export const ContactUsPage: React.FC = () => {
           phone: trimmedValues.phone,
           subject: trimmedValues.subject,
           message: trimmedValues.message,
+          'g-recaptcha-response': captchaToken,
         },
-        VITE_EMAILJS_PUBLIC_KEY,
+        {
+          publicKey: VITE_EMAILJS_PUBLIC_KEY,
+          limitRate: {
+            id: 'contact-form',
+            throttle: 10000,
+          },
+        },
       );
       setValues(emptyFormValues);
       setErrors({});
+      setCaptchaToken(null);
+      setCaptchaError(null);
+      recaptchaRef.current?.reset();
       setSubmissionStatus('success');
     } catch (error) {
       console.error('EmailJS contact form submission failed:', error);
+      setCaptchaToken(null);
+      recaptchaRef.current?.reset();
       setSubmissionStatus('error');
     } finally {
       submittingRef.current = false;
@@ -327,6 +356,33 @@ export const ContactUsPage: React.FC = () => {
                       </p>
                     )}
                   </div>
+
+                  {recaptchaSiteKey && (
+                    <div>
+                      <ReCAPTCHA
+                        ref={recaptchaRef}
+                        sitekey={recaptchaSiteKey}
+                        size="compact"
+                        onChange={(token) => {
+                          setCaptchaToken(token);
+                          setCaptchaError(null);
+                        }}
+                        onExpired={() => {
+                          setCaptchaToken(null);
+                          setCaptchaError('reCAPTCHA expired. Please verify again.');
+                        }}
+                        onErrored={() => {
+                          setCaptchaToken(null);
+                          setCaptchaError('Unable to load reCAPTCHA. Please try again later.');
+                        }}
+                      />
+                      {captchaError && (
+                        <p role="alert" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
+                          {captchaError}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <button
