@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { MapPin, Mail } from 'lucide-react';
 import emailjs, { EmailJSResponseStatus } from '@emailjs/browser';
-import ReCAPTCHA from 'react-google-recaptcha';
+import {
+  getCountries,
+  getCountryCallingCode,
+  isSupportedCountry,
+  parsePhoneNumberFromString,
+  type CountryCode,
+} from 'libphonenumber-js/max';
 
 interface FormValues {
   name: string;
@@ -23,11 +29,34 @@ const emptyFormValues: FormValues = {
   message: '',
 };
 
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const phoneCountries = getCountries()
+  .map((country) => ({
+    country,
+    name: countryNames.of(country) ?? country,
+    callingCode: getCountryCallingCode(country),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
 const successMessage =
   'Thank you for contacting Creekwood Pharmaceuticals LLC. Your message has been sent successfully. Our team will get back to you shortly.';
 const errorMessage = 'Unable to send your message. Please try again later.';
 
-const validateField = (field: FormField, value: string): string | undefined => {
+const parseValidPhoneNumber = (value: string, country: CountryCode) => {
+  const parsed = parsePhoneNumberFromString(value, {
+    defaultCountry: country,
+    extract: false,
+  });
+  if (!parsed || !parsed.isValid() || parsed.country !== country) return undefined;
+  if (parsed.number.replace(/\D/g, '').length > 15) return undefined;
+  return parsed;
+};
+
+const validateField = (
+  field: FormField,
+  value: string,
+  phoneCountry: CountryCode,
+): string | undefined => {
   const trimmedValue = value.trim();
 
   switch (field) {
@@ -46,11 +75,9 @@ const validateField = (field: FormField, value: string): string | undefined => {
       return undefined;
     case 'phone': {
       if (!trimmedValue) return 'Please enter your phone number.';
-      const digits = trimmedValue.replace(/\D/g, '');
-      if (!/^\+?[0-9\s().-]+$/.test(trimmedValue) || digits.length < 7 || digits.length > 15) {
-        return 'Please enter a valid phone number, including country code if applicable.';
-      }
-      return undefined;
+      return parseValidPhoneNumber(trimmedValue, phoneCountry)
+        ? undefined
+        : 'Please enter a valid phone number.';
     }
     case 'subject':
       return trimmedValue ? undefined : 'Please enter a subject.';
@@ -66,18 +93,16 @@ export const ContactUsPage: React.FC = () => {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionStatus, setSubmissionStatus] = useState<'success' | 'error' | null>(null);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaError, setCaptchaError] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>('US');
   const submittingRef = React.useRef(false);
-  const recaptchaRef = React.useRef<ReCAPTCHA | null>(null);
-  const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
 
   const handleChange = (field: FormField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
     setSubmissionStatus(null);
     setErrors((current) => {
       if (!current[field]) return current;
-      const error = validateField(field, value);
+      const error = validateField(field, value, phoneCountry);
       if (error) return { ...current, [field]: error };
       const next = { ...current };
       delete next[field];
@@ -85,9 +110,29 @@ export const ContactUsPage: React.FC = () => {
     });
   };
 
+  const handlePhoneCountryChange = (value: string) => {
+    if (!isSupportedCountry(value)) return;
+    setPhoneCountry(value);
+    setSubmissionStatus(null);
+    setErrors((current) => {
+      if (!values.phone.trim() && !current.phone) return current;
+      const error = validateField('phone', values.phone, value);
+      if (error) return { ...current, phone: error };
+      const next = { ...current };
+      delete next.phone;
+      return next;
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submittingRef.current) return;
+    if (honeypot.trim()) {
+      if (import.meta.env.DEV) {
+        console.warn('Contact form submission blocked by spam protection.');
+      }
+      return;
+    }
 
     const trimmedValues: FormValues = {
       name: values.name.trim(),
@@ -99,12 +144,27 @@ export const ContactUsPage: React.FC = () => {
     setValues(trimmedValues);
     const validationErrors: FormErrors = {};
     for (const field of formFields) {
-      const error = validateField(field, trimmedValues[field]);
+      const error = validateField(field, trimmedValues[field], phoneCountry);
       if (error) validationErrors[field] = error;
     }
     setErrors(validationErrors);
     setSubmissionStatus(null);
-    if (Object.keys(validationErrors).length > 0) return;
+    if (Object.keys(validationErrors).length > 0) {
+      if (import.meta.env.DEV) {
+        console.error(
+          `Contact form submission blocked by validation: ${Object.keys(validationErrors).join(', ')}`,
+        );
+      }
+      return;
+    }
+    const phoneNumber = parseValidPhoneNumber(trimmedValues.phone, phoneCountry);
+    if (!phoneNumber) {
+      setErrors((current) => ({
+        ...current,
+        phone: 'Please enter a valid phone number.',
+      }));
+      return;
+    }
 
     const {
       VITE_EMAILJS_SERVICE_ID,
@@ -115,17 +175,10 @@ export const ContactUsPage: React.FC = () => {
       !VITE_EMAILJS_SERVICE_ID && 'VITE_EMAILJS_SERVICE_ID',
       !VITE_EMAILJS_TEMPLATE_ID && 'VITE_EMAILJS_TEMPLATE_ID',
       !VITE_EMAILJS_PUBLIC_KEY && 'VITE_EMAILJS_PUBLIC_KEY',
-      !recaptchaSiteKey && 'VITE_RECAPTCHA_SITE_KEY',
     ].filter((variable): variable is string => Boolean(variable));
     if (missingConfiguration.length > 0) {
-      if (import.meta.env.DEV) {
-        console.error(`Contact form configuration is missing: ${missingConfiguration.join(', ')}`);
-      }
+      console.error(`Contact form configuration is missing: ${missingConfiguration.join(', ')}`);
       setSubmissionStatus('error');
-      return;
-    }
-    if (!captchaToken) {
-      setCaptchaError('Please complete the reCAPTCHA verification.');
       return;
     }
 
@@ -138,10 +191,9 @@ export const ContactUsPage: React.FC = () => {
         {
           name: trimmedValues.name,
           email: trimmedValues.email,
-          phone: trimmedValues.phone,
+          phone: phoneNumber.number,
           subject: trimmedValues.subject,
           message: trimmedValues.message,
-          'g-recaptcha-response': captchaToken,
         },
         {
           publicKey: VITE_EMAILJS_PUBLIC_KEY,
@@ -152,10 +204,8 @@ export const ContactUsPage: React.FC = () => {
         },
       );
       setValues(emptyFormValues);
+      setHoneypot('');
       setErrors({});
-      setCaptchaToken(null);
-      setCaptchaError(null);
-      recaptchaRef.current?.reset();
       setSubmissionStatus('success');
     } catch (error) {
       if (import.meta.env.DEV) {
@@ -167,8 +217,6 @@ export const ContactUsPage: React.FC = () => {
           console.error('EmailJS request failed with an unexpected error.');
         }
       }
-      setCaptchaToken(null);
-      recaptchaRef.current?.reset();
       setSubmissionStatus('error');
     } finally {
       submittingRef.current = false;
@@ -256,6 +304,21 @@ export const ContactUsPage: React.FC = () => {
                 </div>
 
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                  <div
+                    className="absolute -left-[9999px] h-px w-px overflow-hidden"
+                    aria-hidden="true"
+                  >
+                    <label htmlFor="contact-website">Leave this field empty</label>
+                    <input
+                      id="contact-website"
+                      name="website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                    />
+                  </div>
                   <div>
                     <label htmlFor="form-field-name" className="sr-only">
                       Your Name *
@@ -306,18 +369,36 @@ export const ContactUsPage: React.FC = () => {
                     <label htmlFor="form-field-phone" className="sr-only">
                       Your Phone Number *
                     </label>
-                    <input
-                      id="form-field-phone"
-                      type="tel"
-                      required
-                      aria-required="true"
-                      aria-invalid={Boolean(errors.phone)}
-                      aria-describedby={errors.phone ? 'form-field-phone-error' : undefined}
-                      value={values.phone}
-                      onChange={(e) => handleChange('phone', e.target.value)}
-                      placeholder="Your Phone Number *"
-                      className={`w-full bg-white border ${errors.phone ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]`}
-                    />
+                    <div className="flex gap-2">
+                      <select
+                        id="form-field-phone-country"
+                        aria-label="Country calling code"
+                        aria-required="true"
+                        aria-invalid={Boolean(errors.phone)}
+                        aria-describedby={errors.phone ? 'form-field-phone-error' : undefined}
+                        value={phoneCountry}
+                        onChange={(e) => handlePhoneCountryChange(e.target.value)}
+                        className={`w-[45%] sm:w-[42%] min-w-0 bg-white border ${errors.phone ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-3 py-3 text-[14px] text-[#333333]`}
+                      >
+                        {phoneCountries.map(({ country, name, callingCode }) => (
+                          <option key={country} value={country}>
+                            +{callingCode} {name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        id="form-field-phone"
+                        type="tel"
+                        required
+                        aria-required="true"
+                        aria-invalid={Boolean(errors.phone)}
+                        aria-describedby={errors.phone ? 'form-field-phone-error' : undefined}
+                        value={values.phone}
+                        onChange={(e) => handleChange('phone', e.target.value)}
+                        placeholder="Your Phone Number *"
+                        className={`flex-1 min-w-0 bg-white border ${errors.phone ? 'border-[#c0392b]' : 'border-[#dce4ec]'} focus:border-[#236193] focus:outline-none rounded-[3px] px-4 py-3 text-[15px] text-[#333333]`}
+                      />
+                    </div>
                     {errors.phone && (
                       <p id="form-field-phone-error" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
                         {errors.phone}
@@ -370,33 +451,6 @@ export const ContactUsPage: React.FC = () => {
                       </p>
                     )}
                   </div>
-
-                  {recaptchaSiteKey && (
-                    <div>
-                      <ReCAPTCHA
-                        ref={recaptchaRef}
-                        sitekey={recaptchaSiteKey}
-                        size="compact"
-                        onChange={(token) => {
-                          setCaptchaToken(token);
-                          setCaptchaError(null);
-                        }}
-                        onExpired={() => {
-                          setCaptchaToken(null);
-                          setCaptchaError('reCAPTCHA expired. Please verify again.');
-                        }}
-                        onErrored={() => {
-                          setCaptchaToken(null);
-                          setCaptchaError('Unable to load reCAPTCHA. Please try again later.');
-                        }}
-                      />
-                      {captchaError && (
-                        <p role="alert" className="mt-1 mb-0 text-[13px] text-[#c0392b]">
-                          {captchaError}
-                        </p>
-                      )}
-                    </div>
-                  )}
 
                   <div>
                     <button
